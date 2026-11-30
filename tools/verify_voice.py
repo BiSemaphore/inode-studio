@@ -38,9 +38,17 @@ model = WhisperModel("small.en", device="cpu", compute_type="int8")
 second = None
 
 
+NUMS = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
+        "sixteen seventeen eighteen nineteen twenty").split()
+
+
 def words(s):
     """Lower-case words; letters joined by hyphens (S-T-R) become one word (str)."""
     s = re.sub(r"\b[A-Za-z](?:-[A-Za-z])+\b", lambda m: m.group(0).replace("-", ""), s)
+    # a URL is spoken as words: "site.com/ai-stack" is heard as "site dot com slash ai stack"
+    s = re.sub(r"(?<=[A-Za-z])\.(?=[A-Za-z])", " dot ", s).replace("/", " slash ")
+    # small whole numbers count the same as digits or words ("part 1" = "part one")
+    s = re.sub(r"\b(1[0-9]|20|[0-9])\b", lambda m: NUMS[int(m.group(0))], s)
     return re.sub(r"[^a-z0-9' ]", " ", s.lower().replace("-", " ")).split()
 
 
