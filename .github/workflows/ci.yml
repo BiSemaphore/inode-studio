@@ -25,13 +25,18 @@ jobs:
           python-version: "3.12"
 
       - name: shellcheck
-        run: shellcheck -x -S warning scripts/*.sh explainer/*.sh
+        run: shellcheck -x -S warning scripts/*.sh explainer/*.sh tools/*.sh
 
       - name: JavaScript syntax
         run: for f in tools/*.js explainer/*.js studio/*.mjs studio/public/*.js; do node --check "$f"; done
 
       - name: studio tests
         run: node --test studio/test/*.mjs
+
+      - name: engine version is set in one place
+        run: |
+          grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' tools/hyperframes-version
+          if grep -rnE 'hyperframes@v?[0-9]' tools studio scripts; then echo 'read tools/hyperframes-version instead'; exit 1; fi
 
       - name: Python syntax
         run: python -m py_compile tools/*.py explainer/*.py explainer/template/story.py motion/examples/hello/story.py
