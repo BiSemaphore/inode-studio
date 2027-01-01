@@ -28,9 +28,17 @@ export function createStills(root, { idle = 20000 } = {}) {
     showing = key;
   }
 
-  /** The path of a picture of the film at one time. */
+  /** The path of a picture of a scene at one time. Pictures of older versions are cleared. */
   function still(id, version, time, port) {
-    const dir = path.join(root, id, '.studio', 'stills'), file = path.join(dir, `${version}-${Math.round(time * 1000)}.jpg`);
+    const dir = path.join(root, id, '.studio', 'stills');
+    return picture(id, version, time, port, path.join(dir, `${version}-${Math.round(time * 1000)}.jpg`), `${version}-`);
+  }
+  /** The frame a note was written on. It is kept after the film changes, to compare with. */
+  function note(id, version, time, noteId, port) {
+    return picture(id, version, time, port, path.join(root, id, '.studio', 'notes', `${noteId}.jpg`));
+  }
+  function picture(id, version, time, port, file, keep) {
+    const dir = path.dirname(file);
     const make = async () => {
       if (fs.existsSync(file)) return file;
       clearTimeout(timer);
@@ -39,12 +47,12 @@ export function createStills(root, { idle = 20000 } = {}) {
         await page.evaluate((t) => { window.studio.seek(t); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); }, time);
         const shot = await page.screenshot({ type: 'jpeg', quality: 82 });
         fs.mkdirSync(dir, { recursive: true });
-        for (const old of fs.readdirSync(dir)) if (!old.startsWith(`${version}-`)) fs.unlinkSync(path.join(dir, old));
+        if (keep) for (const old of fs.readdirSync(dir)) if (!old.startsWith(keep)) fs.unlinkSync(path.join(dir, old));
         fs.writeFileSync(file, shot);
         return file;
       } catch (e) { await stop(); throw e; } finally { timer = setTimeout(stop, idle); timer.unref(); }
     };
     return fs.existsSync(file) ? Promise.resolve(file) : (queue = queue.catch(() => {}).then(make));
   }
-  return { still, stop };
+  return { still, note, stop };
 }

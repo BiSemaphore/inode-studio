@@ -53,10 +53,44 @@ export async function openVideo(app, id, wanted) {
   const button = el('button', { 'aria-label': 'Play', onclick: () => toggle() }, icon('play'));
   const now = el('span', {}, '0:00'), total = el('span', {}, ''), fill = el('div', { class: 'fill' }), track = el('div', { class: 'track' });
   app.replaceChildren(el('div', { class: 'video' },
-    el('header', {}, el('a', { href: '#/' }, 'All videos'), el('h1', {}, info.title), !info.live && info.video && el('span', { class: 'end' }, 'Finished file')),
+    el('header', {}, el('a', { href: '#/' }, 'All videos'), el('h1', {}, info.title), info.live || !info.video ? null : el('span', {}, 'Finished file'), info.folder && el('a', { class: 'end', href: `#/post/${id}` }, 'Post page')),
     el('main', {}, el('div', { class: 'side' }, el('div', { class: 'cap' }, 'Scenes'), list), screen, notes),
     el('div', { class: 'bar' }, button, now, track, total)));
-  notes.append(trouble);
+
+  // Notes: written at the moment on screen. The time is fixed when writing starts, and the film pauses there.
+  let saved = [], shownNotes = '', writingAt = null;
+  const text = el('textarea', { placeholder: 'What should change at this moment?', 'aria-label': 'What should change at this moment?', maxlength: '2000' });
+  const where = el('span'), add = el('button', { onclick: () => save() }, 'Add note'), noteList = el('div', { class: 'notes' });
+  const placeOf = (t) => { const s = info.scenes[currentScene(t)]; return `At ${clockText(t)}${s ? `, in ${s.name}` : ''}`; };
+  if (id.startsWith('motion/')) {
+    notes.append(el('div', { class: 'cap' }, 'Your notes'), trouble, el('div', { class: 'write' }, text, el('div', {}, where, add)), noteList);
+    text.addEventListener('focus', () => { if (film && writingAt === null) { film.pause(); writingAt = film.time; drawn = null; } });
+    text.addEventListener('blur', () => { if (!text.value.trim()) { writingAt = null; drawn = null; } });
+    text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) save(); if (e.key === 'Escape') text.blur(); });
+  } else notes.append(trouble);
+  async function save() {
+    if (!film || add.disabled) return;
+    if (!text.value.trim()) { text.focus(); return; }
+    add.disabled = true;
+    try {
+      await api('note', { id, time: writingAt ?? film.time, text: text.value });
+      text.value = ''; writingAt = null; drawn = null; trouble.replaceChildren(); await getNotes();
+    } catch (e) { trouble.replaceChildren(say(e)); } finally { add.disabled = false; }
+  }
+  async function getNotes() {
+    if (!id.startsWith('motion/')) return;
+    const list = await api(`notes?id=${encodeURIComponent(id)}`), text_ = JSON.stringify(list);
+    if (!wanted() || text_ === shownNotes) return;
+    saved = list; shownNotes = text_; drawNotes();
+  }
+  const go = (n) => { if (film) { film.pause(); seek(n.at); } };
+  const flip = (n) => api('note-status', { id, note: n.id, status: n.status === 'open' ? 'fixed' : 'open' }).then(getNotes).catch((e) => trouble.replaceChildren(say(e)));
+  function drawNotes() {
+    noteList.replaceChildren(...saved.map((n) => el('div', { class: `note ${n.status}` }, el('button', { onclick: () => go(n), 'aria-label': `Go to ${clockText(n.at)}` }, clockText(n.at)), el('p', {}, n.text),
+      el('button', { class: 'state', title: n.status === 'open' ? 'Mark as fixed' : 'Open again', onclick: () => flip(n) }, n.status === 'open' ? 'Open' : 'Fixed'), n.change && el('small', {}, n.change))));
+    for (const m of track.querySelectorAll('.mark')) m.remove();
+    if (film) track.append(...saved.map((n) => el('button', { class: `mark ${n.status}`, style: `left:${n.at / film.duration * 100}%`, title: n.text, 'aria-label': `Note at ${clockText(n.at)}`, onpointerdown: (e) => e.stopPropagation(), onclick: () => go(n) })));
+  }
 
   const currentScene = (t) => { let k = -1; info.scenes.forEach((s, i) => { if (s.start <= t + 0.01) k = i; }); return k; };
   const toggle = () => { if (film) { if (film.playing) film.pause(); else film.play(); } };
@@ -70,6 +104,7 @@ export async function openVideo(app, id, wanted) {
     if (!info.scenes.length) list.replaceChildren(el('p', { class: 'quiet' }, 'This video has no scene list.'));
     track.replaceChildren(fill, ...info.scenes.filter((s) => s.start > 0).map((s) => el('div', { class: 'cut', style: `left:${s.start / film.duration * 100}%` })));
     total.textContent = clockText(film.duration);
+    drawNotes();
   }
 
   async function load(at = 0, play = false) {
@@ -83,6 +118,7 @@ export async function openVideo(app, id, wanted) {
       if (!film) { list.replaceChildren(el('p', { class: 'quiet' }, 'Nothing to watch yet.')); button.disabled = true; return; }
       if (film.problemsFound.length) trouble.replaceChildren(say(new Error(film.problemsFound.join('. '))));
       drawScenes(); film.seek(at); if (play) film.play();
+      await getNotes();
     } catch (e) { trouble.replaceChildren(say(e)); } finally { busy = false; }
   }
 
@@ -93,6 +129,7 @@ export async function openVideo(app, id, wanted) {
     if (state === drawn) return;
     drawn = state;
     now.textContent = clockText(film.time);
+    where.textContent = placeOf(writingAt ?? film.time);
     fill.style.width = `${film.time / film.duration * 100}%`;
     const label = film.playing ? 'Pause' : 'Play';
     if (button.getAttribute('aria-label') !== label) { button.setAttribute('aria-label', label); button.replaceChildren(icon(label.toLowerCase())); }
@@ -122,8 +159,10 @@ export async function openVideo(app, id, wanted) {
   // A saved file shows at once, at the same moment. Waiting for two equal readings avoids loading a half-written build.
   let last = info.version;
   const poll = setInterval(async () => {
-    if (!info.live || busy || document.hidden) return;
+    if (busy || document.hidden) return;
     try {
+      await getNotes();
+      if (!info.live) return;
       const { version } = await api(`version?id=${encodeURIComponent(id)}`);
       const still = version === last; last = version;
       if (!still || version === info.version || !wanted() || busy) return;

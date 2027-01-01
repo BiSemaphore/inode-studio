@@ -16,6 +16,21 @@ script.md + story.py  ->  voice (Kokoro)  ->  word times (forced alignment)
                       ->  piece.html      ->  checks  ->  frames  ->  MP4 + SRT
 ```
 
+## The studio page
+
+```
+npm run studio
+```
+
+Opens http://localhost:4747 with every video on one board. Open one to watch it live from its files, with no render,
+and write a note on any moment. When a video is finished, its page has the file, the cover and the caption to copy.
+It runs on your machine only. Live playback works for videos made with [HyperFrames](https://github.com/heygen-com/hyperframes);
+others play their last finished file.
+
+`npm run notes -- motion/<topic>/<part>` lists the open notes, and adding `fixed <id> "what changed"` closes one.
+
+Review on this page first and render once, at the end.
+
 ## Requirements
 
 - macOS or Linux, Node 18+, ffmpeg, curl
