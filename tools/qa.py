@@ -19,7 +19,8 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
-HF = ["npx", "--yes", "hyperframes@0.8.222"]
+HF_VERSION = (ROOT / "tools" / "hyperframes-version").read_text().strip()   # the one place the engine version is set
+HF = ["npx", "--yes", f"hyperframes@{HF_VERSION}"]
 
 
 def run(cmd, cwd=None):
@@ -53,7 +54,7 @@ def main(piece, video=None):
     run(HF + ["check", "--json"], cwd=piece)
     checks = sorted((piece / ".hyperframes" / "artifacts" / "checks").glob("*.json"), key=lambda p: p.stat().st_mtime)
     ok = bool(checks) and json.loads(checks[-1].read_text()).get("ok") is True
-    report("compose", ok, "hyperframes check " + ("ok" if ok else "has errors (run it to see them)"))
+    report("compose", ok, f"hyperframes {HF_VERSION} check " + ("ok" if ok else "has errors (run it to see them)"))
 
     sj = piece / "sound" / "sync.json"
     if sj.exists():
