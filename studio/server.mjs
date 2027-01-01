@@ -7,6 +7,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { compose } from './compose.mjs';
+import { createStills } from './stills.mjs';
 import { answer, listVideos, resolveFile, versionOf, videoDetail } from './library.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -68,6 +69,7 @@ function sendFile(req, res, file) {
 }
 
 export function createStudio(root) {
+  const stills = createStills(root);
   const json = (res, value, status = 200) => {
     res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     res.end(JSON.stringify(value));
@@ -81,6 +83,13 @@ export function createStudio(root) {
     'GET version': (req, res, q) => {
       const { id } = known(q.get('id'));
       json(res, { version: id.startsWith('motion/') ? versionOf(path.join(root, id)) : 0 });
+    },
+    // A scene is shown late in its time, when everything it builds is on screen.
+    'GET still': async (req, res, q) => {
+      const v = known(q.get('id')), k = Number(q.get('scene')), scene = v.scenes[k];
+      if (!v.live || !scene) throw new Refused(404, 'no such scene');
+      const next = v.scenes[k + 1], time = next ? scene.start + (next.start - scene.start) * 0.8 : scene.start + 2;
+      sendFile(req, res, await stills.still(v.id, v.version, time, req.socket.localPort));
     },
     'POST answer': async (req, res) => { const b = await readBody(req); result(res, answer(root, b.id, b.key)); },
   };
@@ -115,7 +124,7 @@ export function createStudio(root) {
     return sendFile(req, res, file);
   }
 
-  return http.createServer((req, res) => {
+  const server = http.createServer((req, res) => {
     res.setHeader('x-content-type-options', 'nosniff');
     res.setHeader('content-security-policy', "frame-ancestors 'self'");
     res.setHeader('referrer-policy', 'no-referrer');
@@ -125,12 +134,16 @@ export function createStudio(root) {
       if (res.headersSent) res.destroy(); else json(res, { error: bad ? 'bad address' : e.message }, status);
     });
   });
+  server.on('close', () => stills.stop());
+  return server;
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.STUDIO_PORT) || 4747, address = `http://localhost:${port}`;
   const open = () => { if (process.platform === 'darwin' && !process.argv.includes('--no-open')) spawn('open', [address], { stdio: 'ignore' }); };
-  createStudio(path.dirname(HERE))
+  const studio = createStudio(path.dirname(HERE));
+  for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { studio.close(() => process.exit(0)); studio.closeAllConnections(); });
+  studio
     .on('error', (e) => {
       console.error(e.code === 'EADDRINUSE' ? `Port ${port} is in use. Is the studio already open at ${address}? Else set STUDIO_PORT.` : e.message);
       process.exit(1);
