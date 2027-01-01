@@ -100,3 +100,8 @@ Other fields the page uses: `title`, `series`, `project` (default `Binary Semaph
 owner: `{"question": "...", "options": [{"key": "A", "label": "...", "detail": "..."}]}`. The choice is added to it as
 `answer` and `answered` (the date), and as one line in `BRIEF.md`. A beat in `beats.json` may have a `name`, which
 labels its scene.
+
+Notes live in the piece's `notes.json`: `id`, `time`, `scene` and `offset` (seconds into that scene, which wins over
+`time` while the scene exists), `text`, `status` (`open` or `fixed`), `created`, `fixed` and `change`. Pictures of scenes
+and of the frame each note was written on are in the piece's `.studio/` folder; it can be deleted at any time. "Mark as
+posted" runs `tools/publish.py`, which keeps the posting rules.

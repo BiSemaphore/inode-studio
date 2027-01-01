@@ -104,6 +104,39 @@ test('an answer is saved once, with its date, and written in the brief', async (
   assert.equal((await change('answer', { id, key: 'A' })).status, 409);
 });
 
+test('notes keep their scene when the voice is recorded again', async () => {
+  const id = 'motion/bees/01-dance', notes = async () => JSON.parse((await ask(`/api/notes?id=${id}`)).text);
+  await Promise.all([change('note', { id, time: 3, text: ' bigger ' }), change('note', { id, time: 1, text: 'slower' })]);
+  assert.deepEqual((await notes()).map((n) => [n.text, n.at, n.sceneName, n.status]), [['slower', 1, 'Bees dance to show', 'open'], ['bigger', 3, 'The turn', 'open']]);
+  put(`${id}/voice/timings.json`, [{ start: 0.3, end: 5, words: [] }, { start: 6, end: 9, words: [] }]);
+  const big = (await notes()).find((n) => n.text === 'bigger');
+  assert.equal(big.at, 6.5);
+  assert.equal((await change('note-status', { id, note: big.id, status: 'fixed' })).status, 200);
+  assert.equal((await notes()).find((n) => n.id === big.id).status, 'fixed');
+  assert.equal((await change('note-status', { id, note: 99, status: 'fixed' })).status, 404);
+  assert.equal((await change('note', { id, time: 1, text: '  ' })).status, 400);
+  assert.equal((await change('note', { id, time: 'x', text: 'a' })).status, 400);
+  assert.equal((await change('note', { id: 'videos/old/v1', time: 1, text: 'a' })).status, 409);
+});
+
+test('a broken notes file is never written over', async () => {
+  put('motion/bees/03-list/notes.json', '[{"id": 1,');
+  assert.equal((await change('note', { id: 'motion/bees/03-list', time: 1, text: 'a' })).status, 500);
+  assert.equal(fs.readFileSync(path.join(root, 'motion/bees/03-list/notes.json'), 'utf8'), '[{"id": 1,');
+});
+
+test('mark as posted runs the publishing tool, and passes on its failure', async () => {
+  const ready = 'videos/bees/2-nest/v1', python = path.join(root, '.venv/bin/python');
+  put(`${ready}/instagram.mp4`, 'video'); put(`${ready}/.meta.json`, { title: 'The nest', slug: 'nest; rm', source: 'motion/gone/nest' });
+  put('.venv/bin/python', `#!/bin/sh\nshift\necho "$@" >> "${root}/ran.txt"\n`); fs.chmodSync(python, 0o755);
+  assert.equal((await change('posted', { id: ready })).status, 200);
+  assert.equal(fs.readFileSync(path.join(root, 'ran.txt'), 'utf8'), '--posted nest; rm\n--arrange\n');
+  put('.venv/bin/python', '#!/bin/sh\necho "no such video" >&2\nexit 1\n');
+  const r = await change('posted', { id: ready });
+  assert.deepEqual([r.status, JSON.parse(r.text).error], [500, 'publish.py: no such video']);
+  assert.equal((await change('posted', { id: 'videos/old/v1' })).status, 409);
+});
+
 test('the server listens on this machine only', () => assert.equal(server.address().address, '127.0.0.1'));
 
 test('where a video stands', () => {

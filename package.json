@@ -6,6 +6,7 @@
   "license": "MIT",
   "scripts": {
     "studio": "node studio/server.mjs",
+    "notes": "node studio/notes.mjs",
     "setup": "scripts/setup.sh",
     "new": "explainer/new.sh $npm_config_piece",
     "preview": "scripts/preview.sh $npm_config_piece",

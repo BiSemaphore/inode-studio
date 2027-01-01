@@ -66,3 +66,34 @@ nav button[aria-pressed=true] { color: var(--ink); border-color: var(--forest); 
 .track::before { content: ""; position: absolute; inset: 16px 0; background: #1B3527; }
 .track .fill { position: absolute; left: 0; top: 16px; bottom: 16px; background: var(--mint); }
 .track .cut { position: absolute; top: 16px; bottom: 16px; width: 3px; background: var(--night); }
+
+/* notes */
+.write { background: var(--chalk); color: var(--ink); padding: 18px; margin-bottom: 22px; }
+.write textarea { width: 100%; min-height: 78px; border: 0; background: none; resize: none; font: 500 17px/1.45 Inter, system-ui, sans-serif; color: inherit; outline: none; }
+.write:focus-within { outline: 3px solid var(--yellow); }
+.write textarea::placeholder { color: #55685C; opacity: 1; }
+.write div { display: flex; justify-content: space-between; align-items: center; gap: 14px; font-weight: 600; }
+.write button { flex: none; }
+.notes { overflow-y: auto; min-height: 0; }
+.note { display: grid; grid-template-columns: 48px 1fr auto; gap: 4px 10px; padding: 15px 0; border-top: 1px solid var(--line); font-size: 16px; }
+.note p { overflow-wrap: anywhere; white-space: pre-wrap; }
+.note button { background: none; padding: 0; color: inherit; text-align: left; line-height: 1.4; }
+.note .state { color: var(--yellow); font-size: 14px; }
+.note small { grid-column: 2; font-size: 14px; color: var(--mist); }
+.note.fixed { color: var(--mist); }
+.note.fixed .state { color: var(--mint); }
+.track .mark { position: absolute; top: 0; width: 20px; height: 16px; margin-left: -10px; padding: 0; background: none; display: grid; place-items: center; }
+.track .mark::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--yellow); }
+.track .mark.fixed::before { background: #5E7B6A; }
+
+/* post */
+.post { padding: 34px 40px; }
+.post header { display: flex; align-items: center; gap: 22px; margin-bottom: 30px; }
+.post header a { color: var(--soft); } .post header a:hover { color: var(--ink); } .post header .end { margin-left: auto; }
+.post main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr); gap: 44px; align-items: start; }
+.post .cap { margin-bottom: 14px; color: var(--soft); }
+.post video { width: 100%; aspect-ratio: 9 / 16; background: #000; display: block; }
+.post img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; display: block; }
+.post pre { font: 500 16px/1.5 Inter, system-ui, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
+.post .row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; margin-top: 24px; }
+.post .trouble { color: #9A2617; }

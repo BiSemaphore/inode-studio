@@ -1,5 +1,6 @@
 // The studio page: a board of every video, and a page to watch one. Plain DOM, no framework; text from the files is
 // always set as text, never as markup.
+import { openPost } from './post.js';
 import { openVideo } from './video.js';
 
 export const el = (tag, props = {}, ...children) => {
@@ -32,7 +33,7 @@ const when = (d) => {
   return new Date(y, m - 1, day || 1).toLocaleDateString('en-GB', { day: day ? 'numeric' : undefined, month: day ? 'short' : 'long', year: 'numeric' });
 };
 const tidy = (s) => (s.charAt(0).toUpperCase() + s.slice(1)).replace(/\s*·\s*/g, ', ').replace(/part (\d+)( of (\d+))?/, (m) => m.replace(/ /g, '\u00a0'));
-const card = (v) => el('a', { class: 'card', href: `#/video/${v.id}` },
+const card = (v) => el('a', { class: 'card', href: `#/${v.stage === 'ready' ? 'post' : 'video'}/${v.id}` },
   v.cover && el('img', { src: fileUrl(v.cover), alt: '', loading: 'lazy' }),
   el('div', {}, el('b', {}, v.title),
     el('span', {}, v.stage === 'posted' && v.posted ? when(v.posted) : tidy(v.series) || 'Single video'),
@@ -73,7 +74,8 @@ async function go() {
   if (close) { close(); close = null; }
   document.body.className = at.startsWith('video/') ? 'dark' : '';
   try {
-    if (at.startsWith('video/')) {
+    if (at.startsWith('post/')) await openPost(app, at.slice('post/'.length), () => mine === turn);
+    else if (at.startsWith('video/')) {
       const stop = await openVideo(app, at.slice('video/'.length), () => mine === turn);
       if (mine === turn) close = stop; else if (stop) stop();
     } else await board(app);

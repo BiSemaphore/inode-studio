@@ -4,9 +4,10 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { compose } from './compose.mjs';
+import { addNote, listNotes, setNote } from './notes.mjs';
 import { createStills } from './stills.mjs';
 import { answer, listVideos, resolveFile, versionOf, videoDetail } from './library.mjs';
 
@@ -75,6 +76,12 @@ export function createStudio(root) {
     res.end(JSON.stringify(value));
   };
   const known = (id) => { const v = id && videoDetail(root, id); if (!v) throw new Refused(404, 'no such video'); return v; };
+  const made = (id) => { const v = known(id); if (!v.id.startsWith('motion/')) throw new Refused(409, 'this video has no source to write notes on'); return v; };
+  const publish = (...args) => new Promise((done, fail) => {
+    execFile(path.join(root, '.venv/bin/python'), [path.join(root, 'tools/publish.py'), ...args], { cwd: root }, (e, out, err) => {
+      if (e) fail(new Refused(500, `publish.py: ${(err || e.message).trim().split('\n').pop()}`)); else done();
+    });
+  });
   const result = (res, r) => (r.error ? json(res, { error: r.error }, r.status) : json(res, r));
 
   const api = {
@@ -90,6 +97,27 @@ export function createStudio(root) {
       if (!v.live || !scene) throw new Refused(404, 'no such scene');
       const next = v.scenes[k + 1], time = next ? scene.start + (next.start - scene.start) * 0.8 : scene.start + 2;
       sendFile(req, res, await stills.still(v.id, v.version, time, req.socket.localPort));
+    },
+    'GET notes': (req, res, q) => { const v = known(q.get('id')); json(res, v.id.startsWith('motion/') ? listNotes(root, v) : []); },
+    'POST note': async (req, res) => {
+      const b = await readBody(req), v = made(b.id), r = addNote(root, v, b);
+      result(res, r);
+      if (r.ok && v.live) stills.note(v.id, v.version, b.time, r.note.id, req.socket.localPort).catch((e) => console.error(`no still for note ${r.note.id}: ${e.message}`));
+    },
+    'POST note-status': async (req, res) => { const b = await readBody(req); result(res, setNote(root, made(b.id).id, b.note, b.status)); },
+    // The publishing rules stay in tools/publish.py; this only runs it.
+    'POST posted': async (req, res) => {
+      const v = known((await readBody(req)).id);
+      if (v.stage !== 'ready' || !v.slug) throw new Refused(409, 'this video is not ready to post');
+      await publish('--posted', v.slug);
+      await publish('--arrange');
+      json(res, { ok: true });
+    },
+    'POST reveal': async (req, res) => {
+      const v = known((await readBody(req)).id);
+      if (!v.folder || process.platform !== 'darwin') throw new Refused(409, 'there is no folder to show');
+      spawn('open', [path.join(root, v.folder)], { stdio: 'ignore' });
+      json(res, { ok: true });
     },
     'POST answer': async (req, res) => { const b = await readBody(req); result(res, answer(root, b.id, b.key)); },
   };
