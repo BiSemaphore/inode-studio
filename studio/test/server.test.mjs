@@ -137,6 +137,40 @@ test('mark as posted runs the publishing tool, and passes on its failure', async
   assert.equal((await change('posted', { id: 'videos/old/v1' })).status, 409);
 });
 
+test('approve and render: one at a time, notes first, and a cancel that stops only its own work', async () => {
+  const id = 'motion/bees/01-dance', state = async () => JSON.parse((await ask(`/api/render?id=${id}`)).text);
+  const until = async (ok) => { for (let i = 0; i < 100; i++) { const s = await state(); if (s && ok(s)) return s; await new Promise((r) => setTimeout(r, 30)); } assert.fail(JSON.stringify(await state())); };
+  const script = (p, body) => { put(p, `#!/bin/sh\n${body}\n`); fs.chmodSync(path.join(root, p), 0o755); };
+  const sent = (over) => change('render', { id, ...over });
+  script('tools/render_final.sh', `echo '@hf-progress {"pct":36}'; sleep 30 & echo $! > "${root}/helper.pid"; wait`);
+  const refused = await sent();
+  assert.deepEqual([refused.status, JSON.parse(refused.text).open], [409, 1]);
+  assert.equal((await sent({ anyway: true })).status, 200);
+  await until((s) => s.percent === 36);
+  assert.equal((await sent({ anyway: true })).status, 409);
+  const helper = Number(fs.readFileSync(path.join(root, 'helper.pid'), 'utf8'));
+  assert.equal((await change('render-cancel', { id })).status, 200);
+  await until((s) => s.phase === 'cancelled');
+  await new Promise((r) => setTimeout(r, 50));
+  assert.throws(() => process.kill(helper, 0), 'the process it started is gone');
+
+  script('tools/render_final.sh', 'echo "✗  No space left"; exit 1');
+  await sent({ anyway: true });
+  assert.equal((await until((s) => s.phase === 'failed')).error, 'No space left');
+
+  script('tools/render_final.sh', 'echo "$1 $2" > "' + root + '/args.txt"');
+  script('.venv/bin/python', 'echo "PASS  voice      OK"; echo "FAIL  loudness   -9 LUFS"; exit 1');
+  await sent({ anyway: true });
+  const s = await until((x) => x.phase === 'done');
+  assert.deepEqual(s.checks, [{ ok: true, name: 'voice', detail: 'OK' }, { ok: false, name: 'loudness', detail: '-9 LUFS' }]);
+  assert.equal(fs.readFileSync(path.join(root, 'args.txt'), 'utf8'), `${id} 01-dance\n`);
+
+  script('.venv/bin/python', 'echo "Traceback: no numpy"; exit 1');
+  await sent({ anyway: true });
+  assert.match((await until((x) => x.phase === 'failed')).error, /checks stopped: Traceback/);
+  assert.equal((await change('render', { id: 'motion/bees/02-broken' })).status, 409);
+});
+
 test('the server listens on this machine only', () => assert.equal(server.address().address, '127.0.0.1'));
 
 test('where a video stands', () => {

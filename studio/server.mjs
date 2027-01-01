@@ -8,6 +8,7 @@ import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { compose } from './compose.mjs';
 import { addNote, listNotes, setNote } from './notes.mjs';
+import { createRenders } from './render.mjs';
 import { createStills } from './stills.mjs';
 import { answer, listVideos, resolveFile, versionOf, videoDetail } from './library.mjs';
 
@@ -70,7 +71,7 @@ function sendFile(req, res, file) {
 }
 
 export function createStudio(root) {
-  const stills = createStills(root);
+  const stills = createStills(root), renders = createRenders(root);
   const json = (res, value, status = 200) => {
     res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     res.end(JSON.stringify(value));
@@ -105,6 +106,14 @@ export function createStudio(root) {
       if (r.ok && v.live) stills.note(v.id, v.version, b.time, r.note.id, req.socket.localPort).catch((e) => console.error(`no still for note ${r.note.id}: ${e.message}`));
     },
     'POST note-status': async (req, res) => { const b = await readBody(req); result(res, setNote(root, made(b.id).id, b.note, b.status)); },
+    'GET render': (req, res, q) => json(res, renders.get(known(q.get('id')).id)),
+    'POST render': async (req, res) => {
+      const b = await readBody(req), v = made(b.id), open = listNotes(root, v).filter((n) => n.status === 'open').length;
+      if (!v.live) throw new Refused(409, 'there is no film to render');
+      if (open && b.anyway !== true) return json(res, { error: `${open} ${open === 1 ? 'note is' : 'notes are'} still open`, open }, 409);
+      result(res, renders.start(v));
+    },
+    'POST render-cancel': async (req, res) => result(res, renders.cancel(known((await readBody(req)).id).id)),
     // The publishing rules stay in tools/publish.py; this only runs it.
     'POST posted': async (req, res) => {
       const v = known((await readBody(req)).id);
@@ -162,7 +171,7 @@ export function createStudio(root) {
       if (res.headersSent) res.destroy(); else json(res, { error: bad ? 'bad address' : e.message }, status);
     });
   });
-  server.on('close', () => stills.stop());
+  server.on('close', () => { stills.stop(); renders.stop(); });
   return server;
 }
 
