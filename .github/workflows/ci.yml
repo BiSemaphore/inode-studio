@@ -28,7 +28,10 @@ jobs:
         run: shellcheck -x -S warning scripts/*.sh explainer/*.sh
 
       - name: JavaScript syntax
-        run: for f in tools/*.js explainer/*.js; do node --check "$f"; done
+        run: for f in tools/*.js explainer/*.js studio/*.mjs studio/public/*.js; do node --check "$f"; done
+
+      - name: studio tests
+        run: node --test studio/test/*.mjs
 
       - name: Python syntax
         run: python -m py_compile tools/*.py explainer/*.py explainer/template/story.py motion/examples/hello/story.py
