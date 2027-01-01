@@ -42,3 +42,9 @@ archive/*
 /doodle/
 assets/music/**
 !assets/music/LEDGER.md
+
+# Screenshots and shot slides stay local; only the slide sources and notes are tracked
+ideas/**/*.png
+ideas/**/*.jpg
+posts/**/*.png
+posts/**/*.jpg
