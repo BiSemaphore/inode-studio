@@ -22,6 +22,8 @@ script.md + story.py  ->  voice (Kokoro)  ->  word times (forced alignment)
 npm run studio
 ```
 
+![A video on the studio page: its scenes, the live film and a box for notes](docs/images/studio.jpg)
+
 Opens http://localhost:4747 with every video on one board. Open one to watch it live from its files, with no render,
 and write a note on any moment. When a video is finished, its page has the file, the cover and the caption to copy.
 It runs on your machine only. Live playback works for videos made with [HyperFrames](https://github.com/heygen-com/hyperframes);
@@ -29,7 +31,7 @@ others play their last finished file.
 
 `npm run notes -- motion/<topic>/<part>` lists the open notes, and adding `fixed <id> "what changed"` closes one.
 
-Review on this page first and render once, at the end.
+Review on this page first. "Approve and render" then draws the final file once and runs every check on it.
 
 ## Requirements
 

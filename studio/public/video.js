@@ -68,6 +68,49 @@ export async function openVideo(app, id, wanted) {
     text.addEventListener('blur', () => { if (!text.value.trim()) { writingAt = null; drawn = null; } });
     text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) save(); if (e.key === 'Escape') text.blur(); });
   } else notes.append(trouble);
+
+  // Approve and render: once, at the end. Open notes are pointed out first.
+  const job = el('div', { class: 'job' });
+  if (info.live) notes.prepend(job);
+  const NAMES = { voice: 'Voice', compose: 'Film files', sync: 'Sound on the action', frames: 'Broken frames', format: 'Size and length', 'av-offset': 'Sound in the file', loudness: 'Loudness', reference: 'Colours' };
+  let shownJob = '', rendering = false;
+  const approve = info.live ? el('button', { class: 'end go', onclick: () => begin(false) }, 'Approve and render') : null;
+  async function begin(anyway) {
+    const open = saved.filter((n) => n.status === 'open').length;
+    if (open && !anyway) {
+      shownJob = '';
+      job.replaceChildren(el('p', {}, `${open} ${open === 1 ? 'note is' : 'notes are'} still open.`),
+        el('div', { class: 'row' }, el('button', { onclick: () => begin(true) }, 'Render anyway'), el('button', { class: 'plain', onclick: () => { job.replaceChildren(); } }, 'Not yet')));
+      return;
+    }
+    job.replaceChildren();
+    approve.disabled = true;
+    try { await api('render', { id, anyway }); } catch (e) { trouble.replaceChildren(say(e)); }
+    shownJob = ''; await getJob(true);
+  }
+  async function getJob(force) {
+    if (!info.live || (!force && !rendering)) return;
+    const j = await api(`render?id=${encodeURIComponent(id)}`), key = JSON.stringify(j);
+    rendering = !!j && ['drawing', 'checking'].includes(j.phase);
+    approve.disabled = rendering;
+    if (!wanted() || key === shownJob) return;
+    shownJob = key;
+    if (!j || j.phase === 'cancelled') { job.replaceChildren(...(j ? [el('p', {}, 'The render was cancelled. The last good file is still there.')] : [])); return; }
+    if (rendering) {
+      job.replaceChildren(el('p', {}, el('b', {}, j.phase === 'drawing' ? `Rendering, ${j.percent}%` : 'Checking the file'), ` ${clockText(j.seconds)}`),
+        el('progress', { max: 100, value: j.percent, 'aria-label': 'Render progress' }),
+        el('button', { class: 'plain', onclick: () => api('render-cancel', { id }).catch((e) => trouble.replaceChildren(say(e))) }, 'Cancel'));
+      return;
+    }
+    const bad = j.checks.filter((c) => !c.ok), old = j.version !== info.version;
+    job.replaceChildren(el('div', { class: 'result' },
+      el('p', {}, el('b', { class: j.phase === 'failed' || bad.length ? 'bad' : 'good' }, j.phase === 'failed' ? 'The render failed.' : bad.length ? `Rendered, but ${bad.length} of ${j.checks.length} checks failed.` : `Rendered. All ${j.checks.length} checks passed.`),
+        old ? ' The film has changed since.' : ` ${clockText(j.seconds)}`),
+      j.error && el('p', {}, j.error),
+      bad.map((c) => el('p', {}, `${NAMES[c.name] || c.name}: ${c.detail}`)),
+      j.checks.length > bad.length && el('details', {}, el('summary', {}, 'Checks that passed'), j.checks.filter((c) => c.ok).map((c) => el('p', {}, `${NAMES[c.name] || c.name}: ${c.detail}`))),
+      j.file && el('a', { class: 'plain', href: fileUrl(j.file), target: '_blank' }, 'Watch the file')));
+  }
   async function save() {
     if (!film || add.disabled) return;
     if (!text.value.trim()) { text.focus(); return; }
@@ -163,6 +206,7 @@ export async function openVideo(app, id, wanted) {
     try {
       await getNotes();
       if (!info.live) return;
+      await getJob(false);
       const { version } = await api(`version?id=${encodeURIComponent(id)}`);
       const still = version === last; last = version;
       if (!still || version === info.version || !wanted() || busy) return;
@@ -171,7 +215,9 @@ export async function openVideo(app, id, wanted) {
     } catch { /* the studio was stopped: keep what is on screen */ }
   }, 700);
 
+  if (approve) app.querySelector('header').append(approve);
   tick();
   await load();
+  await getJob(true).catch((e) => trouble.replaceChildren(say(e)));
   return () => { cancelAnimationFrame(raf); clearInterval(poll); on.abort(); if (film) film.remove(); film = null; };
 }

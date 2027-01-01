@@ -46,6 +46,8 @@ nav button[aria-pressed=true] { color: var(--ink); border-color: var(--forest); 
 .video header > a:hover { color: var(--chalk); }
 .video h1, .post h1 { font: 900 27px/1.1 Inter, sans-serif; letter-spacing: -.035em; }
 .video header .end { margin-left: auto; color: var(--mist); flex: none; }
+.video header .go { background: var(--yellow); color: var(--ink); }
+.video header .end + .go { margin-left: 0; }
 .video main { display: grid; grid-template-columns: minmax(200px, 420px) auto minmax(260px, 1fr); gap: 50px; min-height: 0; }
 .video .cap { color: var(--mist); margin-bottom: 14px; }
 .side { display: flex; flex-direction: column; min-height: 0; }
@@ -85,6 +87,16 @@ nav button[aria-pressed=true] { color: var(--ink); border-color: var(--forest); 
 .track .mark { position: absolute; top: 0; width: 20px; height: 16px; margin-left: -10px; padding: 0; background: none; display: grid; place-items: center; }
 .track .mark::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--yellow); }
 .track .mark.fixed::before { background: #5E7B6A; }
+
+.job:not(:empty) { margin-bottom: 24px; display: grid; gap: 10px; justify-items: start; }
+.result { display: grid; gap: 10px; justify-items: start; }
+.job p { overflow-wrap: anywhere; }
+.job .row { display: flex; gap: 20px; align-items: center; }
+.job .row button:first-child { background: var(--yellow); color: var(--ink); }
+.job .good { color: var(--mint); } .job .bad { color: #FFB59E; }
+.job details { color: var(--mist); } .job summary { cursor: pointer; } .job details p { margin-top: 6px; font-size: 14px; }
+.job progress { appearance: none; width: 100%; height: 8px; border: 0; background: #1B3527; }
+.job progress::-webkit-progress-bar { background: #1B3527; } .job progress::-webkit-progress-value { background: var(--mint); }
 
 /* post */
 .post { padding: 34px 40px; }

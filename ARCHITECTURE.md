@@ -104,4 +104,6 @@ labels its scene.
 Notes live in the piece's `notes.json`: `id`, `time`, `scene` and `offset` (seconds into that scene, which wins over
 `time` while the scene exists), `text`, `status` (`open` or `fixed`), `created`, `fixed` and `change`. Pictures of scenes
 and of the frame each note was written on are in the piece's `.studio/` folder; it can be deleted at any time. "Mark as
-posted" runs `tools/publish.py`, which keeps the posting rules.
+posted" runs `tools/publish.py`, which keeps the posting rules. "Approve and
+render" runs `tools/render_final.sh` and then `tools/qa.py`, one video at a time; the last result and the full log are
+in `.studio/render.json` and `.studio/render.log`.
