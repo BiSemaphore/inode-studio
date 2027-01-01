@@ -82,3 +82,21 @@ render apart from Chrome's own sub-pixel text jitter). An edit to an engine or t
 - `.claude/hooks/no-dashes.sh`: no em or en dashes.
 - `tools/verify_voice.py`: a beat fails if any phoneme-marked term is not heard (small and medium Whisper models).
 - `tools/themes.py check`: themes, files and templates agree.
+
+## The studio page
+
+`npm run studio` opens a page with every video. It reads the project's files on each request and keeps no data of its
+own. `studio/library.mjs` reads and writes them, `studio/server.mjs` serves them to this machine only, and
+`studio/compose.mjs` with `studio/public/bridge.js` plays a film without a render.
+
+Where a video stands comes from `meta.json`, in this order:
+
+1. `status: "dropped"` is set aside; `status: "posted"` is posted.
+2. `stage`, when it is written: `idea`, `story`, `visuals`, `review`, `ready`, `posted` or `aside`.
+3. Otherwise, what exists: a finished file in `videos/` is ready to post, a render is in review, a film is in visuals,
+   beats or storylines are in story, and nothing yet is an idea.
+
+Other fields the page uses: `title`, `series`, `project` (default `Binary Semaphore`), and `waiting`, a question for the
+owner: `{"question": "...", "options": [{"key": "A", "label": "...", "detail": "..."}]}`. The choice is added to it as
+`answer` and `answered` (the date), and as one line in `BRIEF.md`. A beat in `beats.json` may have a `name`, which
+labels its scene.
