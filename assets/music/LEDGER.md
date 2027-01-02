@@ -11,7 +11,7 @@ allowed (incompetech FAQ). Credit in the caption:
 | inspired.mp3 | Inspired | calm, modern, hopeful (tech); owner favourite | used: how-ai-works 01 agents, 02, 03 (series sound, owner 2026-11-07) |
 | voxel-revolution.mp3 | Voxel Revolution | electronic, steady pulse (tech) | only in the rejected part 3 v2 (unpublished) |
 | easy-lemon.mp3 | Easy Lemon | light, bright | available, for storytelling videos |
-| horizons.mp3 | Horizons (Scott Buckley) | slow, builds steadily; synth pattern, piano, strings | approved 2027-01-02 for the research paper videos, from mixture-of-experts part 3; not used yet |
+| horizons.mp3 | Horizons (Scott Buckley) | slow 3/4 at 80 BPM, 9 s phrases, lift at 0:55; synth pattern, piano, strings | approved 2027-01-02 for the research paper videos; used: mixture-of-experts part 2 |
 
 Source: https://incompetech.com/music/royalty-free/mp3-royaltyfree/<Title>.mp3 (downloaded 2026-10-31)
 
